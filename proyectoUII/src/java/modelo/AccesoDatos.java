@@ -7,31 +7,32 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Vector;
 
 /**
  * Clase que realiza el acceso a la base de datos.
- * Driver, sUrl, sUsr, sPwd están fijos, pero deben leerse de un archivo encriptado
+ * Connection settings are read from the DB_URL, DB_USER and DB_PASSWORD environment variables.
  * Autor: Beatriz A. Olivares Zepahua
  * Fecha: Enero 2004
  */
 public final class AccesoDatos implements AutoCloseable {
 
-    private static String sUrl = null;  // sUrl de conexión
-    private static String sUsr = null; // Usuario
-    private static String sPwd = null;  // Contraseña
+        private static final String sUrl = System.getenv().getOrDefault(
+            "DB_URL", "jdbc:postgresql://localhost:5432/tiendasw");
+        private static final String sUsr = System.getenv().getOrDefault("DB_USER", "postgres");
+        private static final String sPwd = System.getenv().getOrDefault("DB_PASSWORD", "postgres");
     private java.sql.Connection oConexion;  // La conexión
     
-   public AccesoDatos() throws Exception {
-        sUrl = "jdbc:postgresql://localhost/tiendasw";
-        sUsr = "usrtiendasw";
-        sPwd = "usrtiendasw";
+       public AccesoDatos() {
     }
 
     /**
      * Realiza la conexión a la base de datos.
      */
     public void conectar() throws Exception {
+        Class.forName("org.postgresql.Driver");
         oConexion = DriverManager.getConnection(sUrl, sUsr, sPwd);
     }
 
@@ -105,8 +106,11 @@ public final class AccesoDatos implements AutoCloseable {
     private void asignarParametros(PreparedStatement statement, Object[] parametros) throws SQLException {
         for (int i = 0; i < parametros.length; i++) {
             Object parametro = parametros[i];
-            if (parametro instanceof java.util.Date fecha) {
-                statement.setDate(i + 1, new Date(fecha.getTime()));
+            if (parametro instanceof Date fecha) {
+                statement.setObject(i + 1, fecha.toLocalDate());
+            } else if (parametro instanceof java.util.Date fecha) {
+                LocalDate localDate = fecha.toInstant().atZone(ZoneOffset.UTC).toLocalDate();
+                statement.setObject(i + 1, localDate);
             } else {
                 statement.setObject(i + 1, parametro);
             }
@@ -150,9 +154,13 @@ public final class AccesoDatos implements AutoCloseable {
                     vrsettmp.addElement(Double.valueOf(rset.getDouble(i)));
                     break;
                 case Types.DATE:
+                    Date fecha = rset.getDate(i);
+                    vrsettmp.addElement(fecha == null ? null : Date.valueOf(fecha.toLocalDate()));
+                    break;
                 case Types.TIME:
                 case Types.TIMESTAMP:
-                    vrsettmp.addElement((rset.getTimestamp(i)==null?null:new Date(rset.getTimestamp(i).getTime())));
+                    java.sql.Timestamp timestamp = rset.getTimestamp(i);
+                    vrsettmp.addElement(timestamp == null ? null : new Date(timestamp.getTime()));
                     break;
                default:
                     String str = "" + rset.getString(i);
@@ -174,7 +182,6 @@ public final class AccesoDatos implements AutoCloseable {
         s.append("Class = DataAccess \n");
         s.append("    static sUrl  = " + sUrl + "\n");
         s.append("    static sUsr = " + sUsr + "\n");
-        s.append("    static sPwd  = " + sPwd + "\n");
         s.append("    oConexion = " + oConexion + "\n");
         return s.toString();
     }

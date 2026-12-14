@@ -8,17 +8,33 @@
     <ui:composition template="/WEB-INF/facelets/templates/plantilla.xhtml">
         <ui:define name="cuerpo">
             <div id="left">
-                <p><h:graphicImage url="images/img51.jpg" styleClass="img_l" /><h:outputText value="Cat&#x00E1;logo" styleClass=" span_cont"/><br /></p>
+                <p><h:graphicImage url="../images/img51.jpg" styleClass="img_l" /><h:outputText value="Cat&#x00E1;logo" styleClass=" span_cont"/><br /></p>
                 <p><h:outputText value="S&#x00F3;lo los clientes registrados pueden comprar."/></p>
                 <p><h:outputText value="&#x00A0;"/></p>
                 <p><h:outputText value="&#x00A0;"/></p>
                 <p><br/><br/></p>
                 <div style="height:8px"></div>
                 <h:form id="articulos">
+                    <h:panelGrid columns="6">
+                        <h:outputLabel for="nombreFiltro" value="Nombre"/>
+                        <h:inputText id="nombreFiltro" value="#{oConsArticulos.nombre}"/>
+                        <h:outputLabel for="marcaFiltro" value="Marca"/>
+                        <h:selectOneMenu id="marcaFiltro" value="#{oConsArticulos.marca}">
+                            <f:selectItem itemLabel="Todas" itemValue=""/>
+                            <f:selectItems value="#{oConsArticulos.marcas}"/>
+                        </h:selectOneMenu>
+                        <h:outputLabel for="tipoFiltro" value="Tipo"/>
+                        <h:selectOneMenu id="tipoFiltro" value="#{oConsArticulos.tipo}">
+                            <f:selectItem itemLabel="Todos" itemValue=""/>
+                            <f:selectItems value="#{oConsArticulos.tipos}"/>
+                        </h:selectOneMenu>
+                        <h:commandButton styleClass="submit2" value="Buscar" action="#{oConsArticulos.buscar}"/>
+                        <h:commandButton styleClass="submit2" value="Limpiar" action="#{oConsArticulos.limpiar}"/>
+                    </h:panelGrid>
                     <h:dataTable value="#{oConsArticulos.lista}" var="oArt" border="1" width="650px" styleClass="tablaCreada">
                         <h:column>
                             <h:panelGrid columns="1" width="650px" columnClasses="articulo">
-                                <h:graphicImage styleClass="imgImagen" url="imagenes/#{oArt.imagen}.jpg"/>
+                                <h:graphicImage styleClass="imgImagen" url="../imagenes/#{oArt.imagen}.jpg"/>
                             </h:panelGrid>
                             <h:panelGrid columns="2" width="650px">
                                 <h:outputText styleClass="txtClave" value="#{oArt.clave}"/>
@@ -43,7 +59,7 @@
                                 </h:panelGroup>
                                 <h:panelGroup width="108.3px">
                                     <h:outputText styleClass="txtFecha" value="#{oArt.fechaSalida}">
-                                        <f:convertDateTime type="date" dateStyle="medium" pattern="yyy-MM-dd"/>
+                                        <f:convertDateTime type="date" dateStyle="medium" pattern="yyyy-MM-dd" timeZone="UTC"/>
                                     </h:outputText>
                                     <ui:fragment rendered="#{not oArt.publicado}">
                                         <br/><p><h:outputText style="color:red" styleClass="txtFecha" value="* El producto a&#x00FA;n no sale a la venta" rendered="#{!oArt.publicado}"/></p>
@@ -82,6 +98,13 @@
                             <h:outputText styleClass="txtDescripcion" value="#{oArt.descripcion}"/>
                         </h:column>
                     </h:dataTable>
+                    <h:panelGroup layout="block">
+                        <h:commandButton styleClass="submit2" value="Anterior" action="#{oConsArticulos.anterior}"
+                                         disabled="#{oConsArticulos.paginaActual le 1}"/>
+                        <h:outputText value=" Página #{oConsArticulos.paginaActual} de #{oConsArticulos.totalPaginas} "/>
+                        <h:commandButton styleClass="submit2" value="Siguiente" action="#{oConsArticulos.siguiente}"
+                                         disabled="#{oConsArticulos.paginaActual ge oConsArticulos.totalPaginas}"/>
+                    </h:panelGroup>
                     <tr>
                         <td id="boton" colspan="6" align="right">
                             <h:commandButton styleClass="submit2" value="Enviar" rendered="#{oIdentificado.cliente}"/>

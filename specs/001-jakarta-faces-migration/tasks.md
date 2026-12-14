@@ -163,3 +163,22 @@ T013: Run the complete baseline matrix and commit US1
 - Keep the original application available as a comparison target until every flow is verified.
 - Preserve the existing schema and do not activate `FiltroAcceso` as a new filter mapping during this migration.
 - Run the complete `quickstart.md` flow matrix at every phase/story checkpoint; stop and resolve any parity difference before proceeding.
+
+## Validation Execution Record (2026-12-14)
+
+### Verified in This Environment
+
+- PostgreSQL accepted the supplied local connection. The `tiendasw` database did not exist and was created. LATIN1 was rejected because the cluster locale requires UTF8, so the database was created as UTF8; `creacion.sql` and `llenado.sql` then completed successfully.
+- The customer seed now uses the same `opp026` key in `usuario` and `cliente`; the foreign-key join and customer login were verified.
+- `mvn -f proyectoUII/pom.xml clean verify` passed with Java release 17. The WAR contains `postgresql-42.7.15.jar` under `WEB-INF/lib` with runtime scope.
+- GlassFish 8 accepted the deployment. Its HTTP listener is port 4949; index and catalog return 200 there. Port 8080 is serving Jenkins and returns 404 for the requested application path.
+- Browser checks verified administrator and customer login, public catalog visibility of `SW00001` through `SW00004`, article creation, modification, and logical deletion. The temporary `TST0001`-`TST0003` rows remain in the validation database with `bajaLogica = 1`; the four seed articles remain active.
+- A date mismatch found during article creation was corrected by using calendar-year patterns, UTC Faces conversion, and JDBC `LocalDate`; `TST0003` was entered and stored as `2020-01-15`.
+- The add form's empty-image getter exception and relative image URLs were corrected. The current index/catalog browser load has no failed requests; all 20 web XML/XHTML files parse, the legacy API/SQL scan is clean, and no new matching severe errors were found after the last deployment.
+
+### Not Verified
+
+- No original deployment was available for side-by-side baseline comparison. Therefore T001, T009, T010, T011, T013, T016, T019, T021, T025 and T027 remain incomplete; implementation checks alone do not prove parity.
+- Customer registration, invalid-credential navigation, logout/post-logout behavior, validator boundary/messages, and unauthorized article operations were not exercised in the browser.
+- The specified GlassFish 7 runtime was not available; deployment was tested on GlassFish 8. The requested port 8080 check cannot pass while Jenkins owns that listener.
+- No commit was made, as requested.

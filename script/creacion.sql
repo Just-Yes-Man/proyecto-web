@@ -1,8 +1,4 @@
-/* BD: tiendasw
-   usr bd: usrtiendasw
-   pwd bd: usrtiendasw
-CREATE DATABASE tiendasw ENCODING = 'LATIN1';
-*/
+/* Database schema for tiendasw. Create the database separately. */
 
 CREATE TABLE articulo (
 	clave varchar(7) NOT NULL,
@@ -57,13 +53,3 @@ ALTER TABLE venta ADD CONSTRAINT FKventa909427 FOREIGN KEY (articuloclave) REFER
 ALTER TABLE venta ADD CONSTRAINT FKventa682258 FOREIGN KEY (claveVenta) REFERENCES cliente (clave);
 ALTER TABLE cliente ADD CONSTRAINT FKcliente229643 FOREIGN KEY (clave) REFERENCES usuario (clave);
 ALTER TABLE direccion ADD CONSTRAINT FKdireccion370582 FOREIGN KEY (ventaarticuloclave) REFERENCES venta (articuloclave);
-
-
-/*Usuario y Permisos*/
-CREATE USER usrtiendasw WITH PASSWORD 'usrtiendasw';
-
-GRANT select, insert, delete, update ON articulo TO usrtiendasw;
-GRANT select, insert, delete, update ON cliente TO usrtiendasw;
-GRANT select, insert, delete, update ON venta TO usrtiendasw;
-GRANT select, insert, delete, update ON direccion TO usrtiendasw;
-GRANT select, insert, delete, update ON usuario TO usrtiendasw;

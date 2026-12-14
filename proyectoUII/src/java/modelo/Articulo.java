@@ -1,7 +1,9 @@
 package modelo;
 
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Vector;
 
 public class Articulo implements Serializable {
@@ -46,10 +48,7 @@ public class Articulo implements Serializable {
     
     public Articulo[] buscarTodos()throws Exception{
         Articulo[] arrRet = null;
-        Articulo oArt;
         Vector<Vector<Object>> rst;
-        Vector<Articulo> vJug = null;
-        int i=0, nTam = 0;
 
         String sQuery = "select clave, nombre, marca, fechaSalida, tipo, precio, existencia," +
                 " requisitosHW, requisitosSW, descripcion, imagen, bajalogica" +
@@ -60,34 +59,98 @@ public class Articulo implements Serializable {
             rst = accesoDatos.ejecutarConsulta(sQuery);
         }
         if (!rst.isEmpty()) {
-            vJug = new Vector<Articulo>();
-            for (i = 0; i < rst.size(); i++) {
-                oArt = new Articulo();
-                Vector<Object> vRowTemp = rst.elementAt(i);
-                
-                oArt.setClave(((String)vRowTemp.elementAt(0)));
-                oArt.setNombre(((String)vRowTemp.elementAt(1)));
-                oArt.setMarca(((String)vRowTemp.elementAt(2)));
-                oArt.setFechaSalida(((Date)vRowTemp.elementAt(3)));
-                oArt.setTipo(((String)vRowTemp.elementAt(4)));
-                oArt.setPrecio(((Float)vRowTemp.elementAt(5)).floatValue());
-                oArt.setExistencia(((Long)vRowTemp.elementAt(6)).intValue());
-                oArt.setRequisitosHW(((String)vRowTemp.elementAt(7)));
-                oArt.setRequisitosSW(((String)vRowTemp.elementAt(8)));
-                oArt.setDescripcion(((String)vRowTemp.elementAt(9)));
-                oArt.setImagen(((String)vRowTemp.elementAt(10)));
-                oArt.setBajaLogica(((Integer)vRowTemp.elementAt(11)).intValue());
-                vJug.add(oArt);
-            }
-            nTam = vJug.size();
-            arrRet = new Articulo[nTam];
-            
-            for (i=0; i<nTam; i++){
-                arrRet[i] = vJug.elementAt(i);
-            }
+            arrRet = convertirArticulos(rst);
         }
 	
         return arrRet;
+    }
+
+    public Articulo[] buscarPagina(String nombre, String marca, String tipo, int limite, int offset)
+            throws Exception {
+        List<Object> parametros = new ArrayList<>();
+        String sQuery = "select clave, nombre, marca, fechaSalida, tipo, precio, existencia, "
+                + "requisitosHW, requisitosSW, descripcion, imagen, bajalogica from articulo"
+                + agregarFiltros(nombre, marca, tipo, parametros)
+                + " order by clave limit ? offset ?";
+        parametros.add(limite);
+        parametros.add(offset);
+
+        Vector<Vector<Object>> resultados;
+        try (AccesoDatos accesoDatos = new AccesoDatos()) {
+            accesoDatos.conectar();
+            resultados = accesoDatos.ejecutarConsulta(sQuery, parametros.toArray());
+        }
+        return convertirArticulos(resultados);
+    }
+
+    public long contarFiltrados(String nombre, String marca, String tipo) throws Exception {
+        List<Object> parametros = new ArrayList<>();
+        String sQuery = "select count(*) from articulo" + agregarFiltros(nombre, marca, tipo, parametros);
+        Vector<Vector<Object>> resultados;
+        try (AccesoDatos accesoDatos = new AccesoDatos()) {
+            accesoDatos.conectar();
+            resultados = accesoDatos.ejecutarConsulta(sQuery, parametros.toArray());
+        }
+        return ((Number) resultados.elementAt(0).elementAt(0)).longValue();
+    }
+
+    public String[] buscarValoresFiltro(String campo) throws Exception {
+        String columna = switch (campo) {
+            case "marca" -> "marca";
+            case "tipo" -> "tipo";
+            default -> throw new IllegalArgumentException("Campo de filtro no válido");
+        };
+        String sQuery = "select distinct " + columna + " from articulo where bajalogica = 0"
+                + " and " + columna + " is not null and " + columna + " <> '' order by " + columna;
+        Vector<Vector<Object>> resultados;
+        try (AccesoDatos accesoDatos = new AccesoDatos()) {
+            accesoDatos.conectar();
+            resultados = accesoDatos.ejecutarConsulta(sQuery);
+        }
+        String[] valores = new String[resultados.size()];
+        for (int i = 0; i < resultados.size(); i++) {
+            valores[i] = (String) resultados.elementAt(i).elementAt(0);
+        }
+        return valores;
+    }
+
+    private String agregarFiltros(String nombre, String marca, String tipo, List<Object> parametros) {
+        StringBuilder filtros = new StringBuilder(" where bajalogica = 0");
+        if (nombre != null && !nombre.isBlank()) {
+            filtros.append(" and lower(nombre) like lower(?)");
+            parametros.add("%" + nombre.trim() + "%");
+        }
+        if (marca != null && !marca.isBlank()) {
+            filtros.append(" and marca = ?");
+            parametros.add(marca);
+        }
+        if (tipo != null && !tipo.isBlank()) {
+            filtros.append(" and tipo = ?");
+            parametros.add(tipo);
+        }
+        return filtros.toString();
+    }
+
+    private Articulo[] convertirArticulos(Vector<Vector<Object>> resultados) {
+        Articulo[] articulos = new Articulo[resultados.size()];
+        for (int i = 0; i < resultados.size(); i++) {
+            Vector<Object> fila = resultados.elementAt(i);
+            Articulo articulo = new Articulo();
+            articulo.setClave((String) fila.elementAt(0));
+            articulo.setNombre((String) fila.elementAt(1));
+            articulo.setMarca((String) fila.elementAt(2));
+            articulo.setFechaSalida((Date) fila.elementAt(3));
+            articulo.setTipo((String) fila.elementAt(4));
+            articulo.setPrecio(((Float) fila.elementAt(5)).floatValue());
+            articulo.setExistencia(((Long) fila.elementAt(6)).intValue());
+            articulo.setRequisitosHW((String) fila.elementAt(7));
+            articulo.setRequisitosSW((String) fila.elementAt(8));
+            articulo.setDescripcion((String) fila.elementAt(9));
+            articulo.setImagen((String) fila.elementAt(10));
+            articulo.setBajaLogica(((Integer) fila.elementAt(11)).intValue());
+            articulos[i] = articulo;
+        }
+        return articulos;
     }
     
     public boolean buscar() throws Exception {
