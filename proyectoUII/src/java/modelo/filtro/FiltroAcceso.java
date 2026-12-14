@@ -1,14 +1,17 @@
 package modelo.filtro;
 import java.io.IOException;
 
-import javax.servlet.*;
-import javax.servlet.http.*;
+import jakarta.inject.Inject;
+import jakarta.servlet.*;
+import jakarta.servlet.http.*;
 
 import modelo.jbs.Identificado;
 
 public class FiltroAcceso implements Filter {
 	FilterConfig config = null;
 	ServletContext servletContext = null;
+	@Inject
+	private Identificado identificado;
 
 	public void init(FilterConfig filterConfig) throws ServletException{
 		config = filterConfig;
@@ -19,11 +22,8 @@ public class FiltroAcceso implements Filter {
 	throws IOException, ServletException{
 		HttpServletRequest httpRequest = (HttpServletRequest)request;
 		HttpServletResponse httpResponse = (HttpServletResponse)response;
-		HttpSession session = httpRequest.getSession();
-		Identificado oFirm;
-		/*obtener objeto de sesión*/
-		oFirm = (Identificado)session.getAttribute("oIdentificado");
-		if (oFirm == null){
+		httpRequest.getSession();
+		if (identificado == null || !identificado.isIdentificado()){
 			httpResponse.sendRedirect("../index.xhtml");
 		}else{
 			chain.doFilter(request, response);

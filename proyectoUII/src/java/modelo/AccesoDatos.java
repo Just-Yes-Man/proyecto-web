@@ -2,10 +2,10 @@ package modelo;
 
 import java.sql.Date;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.sql.Types;
 import java.util.Vector;
 
@@ -15,7 +15,7 @@ import java.util.Vector;
  * Autor: Beatriz A. Olivares Zepahua
  * Fecha: Enero 2004
  */
-public final class AccesoDatos {
+public final class AccesoDatos implements AutoCloseable {
 
     private static String sUrl = null;  // sUrl de conexión
     private static String sUsr = null; // Usuario
@@ -32,125 +32,105 @@ public final class AccesoDatos {
      * Realiza la conexión a la base de datos.
      */
     public void conectar() throws Exception {
-		
-        try 
-		{
-            Class.forName ("org.postgresql.Driver").newInstance();
-            oConexion = DriverManager.getConnection(sUrl, sUsr, sPwd);
-        } catch(SQLException e) {
-            throw e;
-        }
+        oConexion = DriverManager.getConnection(sUrl, sUsr, sPwd);
     }
 
     /**
      * Realiza la desconexión a la base de datos.
      */
     public void desconectar() throws Exception {
-		
-        oConexion.close();
+        if (oConexion != null) {
+            oConexion.close();
+            oConexion = null;
+        }
     }
 
-    /**
-     * Código que se ejecuta cuando este objeto es colectado.
-     */
     @Override
-    public void finalize() throws Exception{
-        oConexion.close();
-        oConexion = null;
+    public void close() throws Exception {
+        desconectar();
     }
         
     /**
      * Realiza una consulta a la base de datos y retorna un vector de resultados.
      */
-    public synchronized Vector ejecutarConsulta(String psQuery) throws Exception {
-        
-        Statement stmt = null;
-        ResultSet rset = null;
-        Vector vrset = null;
-        ResultSetMetaData rsmd = null;
-        int nNumCols = 0;
-        try {
-            stmt = oConexion.createStatement();
-            rset = stmt.executeQuery (psQuery);
-            rsmd = rset.getMetaData();
-            nNumCols = rsmd.getColumnCount();
-            vrset = convierteAVector(rset, rsmd, nNumCols);
-        } finally {
-        	if(rset != null){
-	            rset.close();
-	            stmt.close(); 
-	         }
-            rset = null;
-            stmt = null;
+    public synchronized Vector<Vector<Object>> ejecutarConsulta(String psQuery, Object... parametros) throws Exception {
+        Vector<Vector<Object>> resultados;
+        try (PreparedStatement statement = oConexion.prepareStatement(psQuery)) {
+            asignarParametros(statement, parametros);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                ResultSetMetaData metadata = resultSet.getMetaData();
+                resultados = convierteAVector(resultSet, metadata, metadata.getColumnCount());
+            }
         }
-        return vrset;
+        return resultados;
     }
          
     /**
      * Realiza una petición de modificación de datos, retornando
      * un int con el número de registros afectados.
      */
-    public synchronized int ejecutarComando(String psStatement) 
-            throws Exception {
- 		
-        int ret = 0;
-        Vector vTransaction = new Vector();
-        
-        vTransaction.addElement(psStatement);
-        ret = ejecutarComando(vTransaction);
- 
-        return ret;     
+    public synchronized int ejecutarComando(String psStatement, Object... parametros) throws Exception {
+        return ejecutarComandos(new String[]{psStatement}, new Object[][]{parametros});
     }
-        
-    /**
-     * Realiza una serie de peticiones de modificación de datos, retornando
-     * un int con el número de registros afectados.
-     * Estas peticiones son ejecutadas todas en una transacción.
-     */
-    public synchronized int ejecutarComando(Vector pvStatement) 
-            throws Exception {
 
-        int ret = 0, i=0;
-        Statement stmt = null;
-        String temp = "";
-        
+    public synchronized int ejecutarComandos(String[] sentencias, Object[][] parametros) throws Exception {
+        if (sentencias.length != parametros.length) {
+            throw new IllegalArgumentException("Cada sentencia debe tener su conjunto de parámetros");
+        }
+
+        boolean autoCommitAnterior = oConexion.getAutoCommit();
+        int registrosAfectados = 0;
         try {
-            oConexion.setAutoCommit(false); 
-            stmt = oConexion.createStatement();
-            for (i=0; i < pvStatement.size(); i++) {
-                temp = (String)pvStatement.elementAt(i);
-                ret += stmt.executeUpdate(temp);
+            oConexion.setAutoCommit(false);
+            for (int i = 0; i < sentencias.length; i++) {
+                try (PreparedStatement statement = oConexion.prepareStatement(sentencias[i])) {
+                    asignarParametros(statement, parametros[i]);
+                    registrosAfectados += statement.executeUpdate();
+                }
             }
             oConexion.commit();
-        } catch(SQLException e) {
-            oConexion.rollback();
-            throw e;
+            return registrosAfectados;
+        } catch (SQLException exception) {
+            try {
+                oConexion.rollback();
+            } catch (SQLException rollbackException) {
+                exception.addSuppressed(rollbackException);
+            }
+            throw exception;
         } finally {
-            stmt.close();
-            stmt = null;
+            oConexion.setAutoCommit(autoCommitAnterior);
         }
- 
-        return ret;
+    }
+
+    private void asignarParametros(PreparedStatement statement, Object[] parametros) throws SQLException {
+        for (int i = 0; i < parametros.length; i++) {
+            Object parametro = parametros[i];
+            if (parametro instanceof java.util.Date fecha) {
+                statement.setDate(i + 1, new Date(fecha.getTime()));
+            } else {
+                statement.setObject(i + 1, parametro);
+            }
+        }
     }
         
     /**
      * Recorre un result set y entrega el vector resultante.
      */
-    private synchronized Vector convierteAVector( ResultSet rset, 
+    private synchronized Vector<Vector<Object>> convierteAVector(ResultSet rset,
                                               ResultSetMetaData rsmd,
                                               int nNumCols ) 
             throws Exception {
-        Vector vrset = new Vector();
-        Vector vrsettmp = null;
+        Vector<Vector<Object>> vrset = new Vector<>();
+        Vector<Object> vrsettmp = null;
         int i=0;
         
         while (rset.next()) {
-            vrsettmp = new Vector();
+            vrsettmp = new Vector<>();
             for (i = 1; i <= nNumCols; i++) {   
 
                 switch (rsmd.getColumnType(i)) {
                 case Types.REAL:
-                    vrsettmp.addElement(new Float(rset.getFloat(i)));
+                    vrsettmp.addElement(Float.valueOf(rset.getFloat(i)));
                     break;
                 case Types.CHAR:
                 case Types.VARCHAR:
@@ -158,16 +138,16 @@ public final class AccesoDatos {
                     vrsettmp.addElement(varchar);
                     break;
                 case Types.INTEGER:
-                    vrsettmp.addElement(new Long(rset.getLong(i)));
+                    vrsettmp.addElement(Long.valueOf(rset.getLong(i)));
                     break;
                 case Types.SMALLINT:
-                    vrsettmp.addElement(new Integer(rset.getInt(i)));             
+                    vrsettmp.addElement(Integer.valueOf(rset.getInt(i)));
                     break;
                 case Types.BIGINT:
                 case Types.NUMERIC:
                 case Types.DECIMAL:
                 case Types.DOUBLE:
-                    vrsettmp.addElement(new Double(rset.getDouble(i)));
+                    vrsettmp.addElement(Double.valueOf(rset.getDouble(i)));
                     break;
                 case Types.DATE:
                 case Types.TIME:

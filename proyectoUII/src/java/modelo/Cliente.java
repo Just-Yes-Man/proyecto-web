@@ -10,8 +10,6 @@ public class Cliente extends Usuario {
     private String telefonoC;
     private String correoE;
     
-    AccesoDatos oAD = null;
-    
     public String getNombreUsuario() { return this.nombreUsuario; }
     public void setNombreUsuario(String nombreUsuario) { this.nombreUsuario = nombreUsuario; }
     public String getApellidoP() { return this.apellidoP; }
@@ -26,81 +24,52 @@ public class Cliente extends Usuario {
     public void setCorreoE(String correoE) { this.correoE = correoE; }
     
     public boolean buscarCvePwd()throws Exception {
-        boolean bRet = false;
-        Vector<Object> rst = null;
-        String sQuery = "";
-        
         if (this.clave == null || this.clave.equals("") ||
             this.psswd == null || this.psswd.equals("")) {
             throw new Exception("Cliente.buscar: error de programación, falta indicar clave o contraseña");
-	}
-	else {
-            sQuery = "select clave, psswd, nombreUsuario, apellidoP, apellidoM, telefonoF, telefonoC, correoE" +
-                    " from cliente natural join usuario" +
-                    " where clave='" + this.clave +
-                    "' and psswd='" + this.psswd +
-                    "' and tipo=1;";
+        }
 
-            /*Si oAD es nulo, tiene que crearlo y conectarlo, de otro modo
-              supone que ya viene conectado*/
-            if (oAD == null){
-                oAD = new AccesoDatos();
-		oAD.conectar();
-		rst = oAD.ejecutarConsulta(sQuery);
-		oAD.desconectar();
-                oAD = null;
-            }
-            else{
-		rst = oAD.ejecutarConsulta(sQuery);
-            }
-            if (rst != null && rst.size() == 1) {
-                Vector<Object> vRowTemp = (Vector)rst.elementAt(0);
-		this.clave = (String) vRowTemp.elementAt(0);
-                this.psswd = (String) vRowTemp.elementAt(1);
-                this.nombreUsuario = (String) vRowTemp.elementAt(2);
-                this.apellidoP = (String) vRowTemp.elementAt(3);
-                this.apellidoM = (String) vRowTemp.elementAt(4);
-                this.telefonoF = (String) vRowTemp.elementAt(5);
-                this.telefonoC = (String) vRowTemp.elementAt(6);
-                this.correoE = (String) vRowTemp.elementAt(7);
-                bRet = true;
-            }
-	}
-        return bRet;
+        Vector<Vector<Object>> resultados;
+        try (AccesoDatos accesoDatos = new AccesoDatos()) {
+            accesoDatos.conectar();
+            resultados = accesoDatos.ejecutarConsulta(
+                    "select clave, psswd, nombreUsuario, apellidoP, apellidoM, telefonoF, telefonoC, correoE "
+                    + "from cliente natural join usuario where clave = ? and psswd = ? and tipo = 1",
+                    this.clave, this.psswd);
+        }
+        if (resultados.size() == 1) {
+            Vector<Object> fila = resultados.elementAt(0);
+            this.clave = (String) fila.elementAt(0);
+            this.psswd = (String) fila.elementAt(1);
+            this.nombreUsuario = (String) fila.elementAt(2);
+            this.apellidoP = (String) fila.elementAt(3);
+            this.apellidoM = (String) fila.elementAt(4);
+            this.telefonoF = (String) fila.elementAt(5);
+            this.telefonoC = (String) fila.elementAt(6);
+            this.correoE = (String) fila.elementAt(7);
+            return true;
+        }
+        return false;
     }
     
     public int insertar() throws Exception {
-        int nRet = 0;
-        String sQuery = "";
-        
         if (this.clave == null || this.clave.equals("") ||
             this.psswd == null || this.psswd.equals("")) {
             throw new Exception("Cliente.insertar: error de programación, faltan datos");
-	} else {
-            nRet = 0;
-            sQuery = "begin;"
-                    + "insert into usuario (clave, psswd, tipo)" +
-                    " values ('" + this.clave + "', '" + this.psswd + "', tipo=1);"
-                    + "insert into cliente(clave, nombreUsuario, apellidoP, apellidoM, telefonoF, telefonoC, correoE)"
-                    + " values ('" + this.clave + "', '" + this.nombreUsuario +
-                    "', '" + this.apellidoP + "', '" + this.apellidoM +
-                    "', '" + this.telefonoF + "', '" + this.telefonoC +
-                    "', '" + this.correoE + "', 1);"
-                    + "commit;";
-
-            /*Si oAD es nulo, tiene que crearlo y conectarlo, de otro modo
-              supone que ya viene conectado*/
-            if (oAD == null){
-                oAD = new AccesoDatos();
-		oAD.conectar();
-		nRet = oAD.ejecutarComando(sQuery);
-		oAD.desconectar();
-                oAD = null;
-            }
-            else{
-		nRet = oAD.ejecutarComando(sQuery);
-            }
-	}
-        return nRet;
+        }
+        try (AccesoDatos accesoDatos = new AccesoDatos()) {
+            accesoDatos.conectar();
+            return accesoDatos.ejecutarComandos(
+                    new String[]{
+                        "insert into usuario (clave, psswd, tipo) values (?, ?, 1)",
+                        "insert into cliente (clave, nombreUsuario, apellidoP, apellidoM, telefonoF, telefonoC, correoE) "
+                        + "values (?, ?, ?, ?, ?, ?, ?)"
+                    },
+                    new Object[][]{
+                        {this.clave, this.psswd},
+                        {this.clave, this.nombreUsuario, this.apellidoP, this.apellidoM,
+                            this.telefonoF, this.telefonoC, this.correoE}
+                    });
+        }
     }
 }
