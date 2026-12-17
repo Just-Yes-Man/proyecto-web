@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Removed the auxiliary Spec Kit `analyze`, `checklist`, and `converge` skills and the checklist template they exclusively used; the core specify/clarify/plan/tasks/implement workflows remain available.
 - Added a project README with verified runtime/build requirements, PostgreSQL setup, Maven build and GlassFish deployment steps, application features, configuration variables, and seeded development account credentials.
 - Captured source-derived migration baseline in `specs/001-jakarta-faces-migration/contracts/ui-flows.md`; live screen, message, and database comparisons remain pending because the original deployment and GlassFish 7 are not available in this environment.
 - Added the Maven WAR build for the existing `proyectoUII/src/java` and `proyectoUII/web` layout, targeting Java 17 with pinned Jakarta EE, PostgreSQL, compiler, WAR, and OpenRewrite dependencies. `mvn -f proyectoUII/pom.xml validate` passes.
